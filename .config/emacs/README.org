@@ -1,0 +1,777 @@
+* Table of Contents                                                     :TOC:
+- [[#package-management][Package Management]]
+- [[#general-configuration][General configuration]]
+  - [[#custom-config][Custom config]]
+  - [[#prompts][Prompts]]
+  - [[#backups][Backups]]
+- [[#minibuffer][Minibuffer]]
+  - [[#which-key][Which key]]
+  - [[#ivy][Ivy]]
+  - [[#counsel][Counsel]]
+  - [[#prescient][Prescient]]
+- [[#keyboard][Keyboard]]
+  - [[#key-bindings][Key bindings]]
+  - [[#escape-minibuffer][Escape minibuffer]]
+- [[#appearance][Appearance]]
+  - [[#cursor][Cursor]]
+  - [[#line-numbers][Line numbers]]
+  - [[#tabs][Tabs]]
+  - [[#modeline][Modeline]]
+  - [[#remove-menu-bar-and-tool-bar][Remove menu bar and tool bar]]
+  - [[#fonts][Fonts]]
+  - [[#theme][Theme]]
+  - [[#colors][Colors]]
+- [[#sounds][Sounds]]
+  - [[#turn-beeps-off][Turn beeps off]]
+- [[#navigation][Navigation]]
+  - [[#move-cursor-to-nextprev-position][Move cursor to next/prev position]]
+- [[#editing][Editing]]
+  - [[#undoredo-undofu][Undo/Redo (undofu)]]
+  - [[#clipboard][Clipboard]]
+  - [[#highlight-matching-parenthesis][Highlight matching parenthesis]]
+- [[#org-mode][Org Mode]]
+  - [[#org-mode-enhancements][Org mode enhancements]]
+  - [[#org-mode-packages][Org mode packages]]
+  - [[#org-agenda][Org Agenda]]
+- [[#project-management][Project management]]
+  - [[#projectile][Projectile]]
+  - [[#treemacs][Treemacs]]
+- [[#shell][Shell]]
+  - [[#vterm][vterm]]
+- [[#development][Development]]
+  - [[#magit][Magit]]
+  - [[#lsp-mode][LSP mode]]
+  - [[#backend][Backend]]
+  - [[#frontend][Frontend]]
+- [[#misc][Misc]]
+  - [[#spellcheck-flyspell][Spellcheck (flyspell)]]
+
+* Package Management
+#+BEGIN_SRC emacs-lisp
+  (require 'package)
+  (add-to-list 'package-archives '("melpa"  . "https://melpa.org/packages/"))
+  (add-to-list 'package-archives '("nongnu" . "https://elpa.nongnu.org/nongnu/"))
+  (setq package-archive-priorities '(("melpa"  . 3)
+                                    ("gnu"    . 2)
+                                    ("nongnu" . 1)))
+  (setq use-package-always-ensure t)
+  (package-initialize)
+  (unless package-archive-contents (package-refresh-contents))
+#+END_SRC
+
+* General configuration
+** Custom config
+#+begin_src emacs-lisp
+  (setq custom-file (concat user-emacs-directory "custom.el"))
+  (when (file-exists-p custom-file)
+    (load custom-file))
+#+end_src
+
+** Prompts
+#+begin_src emacs-lisp
+  (defalias 'yes-or-no-p 'y-or-n-p)
+#+end_src
+
+** Backups
+#+begin_src emacs-lisp
+  ;; No backup files plz
+  (setq make-backup-files nil)
+
+  ;; Store configurations on ~/.config/emacs/etc and data files on ~/.config/emacs/var
+  (use-package no-littering)
+#+end_src
+
+* Minibuffer
+** Which key
+#+BEGIN_SRC emacs-lisp
+  (use-package which-key
+    :diminish which-key-mode
+    :init
+    (which-key-mode)
+    (which-key-setup-minibuffer)
+    :config
+    (setq which-key-idle-delay 0.3)
+    (setq which-key-prefix-prefix "◉ ")
+    (setq which-key-sort-order 'which-key-key-order-alpha
+      which-key-min-display-lines 3
+      which-key-max-display-columns nil))
+#+END_SRC
+
+** Ivy
+#+BEGIN_SRC emacs-lisp
+  (use-package ivy
+    :diminish ivy-mode
+    :config
+    (setq ivy-extra-directories nil) ;; Hides . and .. directories
+    (setq ivy-initial-inputs-alist nil) ;; Removes the ^ in ivy searches
+    ;(if (eq jib/computer 'laptop)
+        (setq-default ivy-height 10)
+    ;  (setq-default ivy-height 11))
+    (setq ivy-fixed-height-minibuffer t)
+    (add-to-list 'ivy-height-alist '(counsel-M-x . 7)) ;; Don't need so many lines for M-x, I usually know what command I want
+
+    (ivy-mode 1)
+
+    ;; Shows a preview of the face in counsel-describe-face
+    (add-to-list 'ivy-format-functions-alist '(counsel-describe-face . counsel--faces-format-function))
+
+    ;:general
+    ;(general-define-key
+    ; ;; Also put in ivy-switch-buffer-map b/c otherwise switch buffer map overrides and C-k kills buffers
+    ; :keymaps '(ivy-minibuffer-map ivy-switch-buffer-map)
+    ; "S-SPC" 'nil
+    ; "C-SPC" 'ivy-restrict-to-matches ;; Default is S-SPC, changed this b/c sometimes I accidentally hit S-SPC
+    ; ;; C-j and C-k to move up/down in Ivy
+    ; "C-k" 'ivy-previous-line
+    ; "C-j" 'ivy-next-line)
+  )
+
+  ;` Nice icons in Ivy. Replaces all-the-icons-ivy.
+  (use-package all-the-icons-ivy-rich
+    :init (all-the-icons-ivy-rich-mode 1)
+    :config
+    (setq all-the-icons-ivy-rich-icon-size 1.0))
+
+  (use-package ivy-rich
+    :after ivy
+    :init
+    (setq ivy-rich-path-style 'abbrev)
+    (setcdr (assq t ivy-format-functions-alist) #'ivy-format-function-line)
+    :config
+    (ivy-rich-mode 1))
+#+END_SRC
+
+** Counsel
+#+BEGIN_SRC emacs-lisp
+  (use-package counsel
+    :config
+    ;(setq default-directory /home/tal)
+    (setq counsel-switch-buffer-preview-virtual-buffers nil) ;; Removes recentfiles/bookmarks from counsel-switch-buffer
+    (setq counsel-find-file-ignore-regexp
+          (concat
+           ;; That weird Icon? file in Dropbox.
+           "\\(Icon\\\)"
+           ;; Hides file names beginning with # or .
+           "\\|\\(?:\\`[#.]\\)"))
+
+    ;; emacs regexp notes: had to put \\| before the second regexp to make this work
+
+    ;; Sorts counsel-recentf in order of time last accessed
+    ;(add-to-list 'ivy-sort-functions-alist
+    ;             '(counsel-recentf . file-newer-than-file-p))
+
+    ;(add-to-list 'recentf-exclude
+    ;             (expand-file-name "projectile-bookmarks.eld" user-emacs-directory))
+
+    ;; Use fd
+    (setq find-program "fd")
+    (setq counsel-file-jump-args (split-string "-L --type f -H")) ;; follow symlinks, files, show hidden
+
+    ;:general
+    ;(general-define-key :keymaps 'counsel-find-file-map
+    ;                    "C-c f" 'counsel-file-jump-from-find) ;; when in counsel-find-file, run this to search the whole directory recursively
+  )
+#+END_SRC
+
+** Prescient
+#+begin_src emacs-lisp
+  (use-package prescient
+    :config
+    (setq-default history-length 1000)
+    (setq-default prescient-history-length 1000)
+    (prescient-persist-mode 1))
+
+  (use-package ivy-prescient
+    :after ivy
+    :config
+    (ivy-prescient-mode 1))
+#+end_src
+
+* Keyboard
+** Key bindings
+*** Install general
+#+BEGIN_SRC emacs-lisp
+  (use-package general
+    :after which-key
+  
+    :config
+    ;; set up 'CTRL+.' as the global leader key
+    (general-create-definer grb/leader-keys
+      :keymaps 'override
+      :prefix "C-."
+      :global-prefix "C-.")
+  )
+#+END_SRC
+
+*** All-mode keybindings
+#+BEGIN_SRC emacs-lisp
+  (general-def
+    :keymaps 'override
+
+    ;; Emacs --------
+    "M-x"   'counsel-M-x
+    "C-S-B" 'counsel-switch-buffer
+
+    ;; Remapping normal help features to use Counsel version
+    "C-h v" 'counsel-describe-variable
+    "C-h o" 'counsel-describe-symbol
+    "C-h f" 'counsel-describe-function
+    "C-h F" 'counsel-describe-face
+
+    ;; Org mode
+    ;; TODO: move to org mode section
+    "C-c c" 'org-capture
+    "C-c a" 'org-agenda
+
+    ;; Find
+    "C-f" 'isearch-forward
+    ; C-S-f' 'find-in-project
+
+    ;; Close buffer
+    "C-w" 'kill-this-buffer
+    ; "C-S-w" 'close-current-wndow
+
+    ;; Duplicate line
+    "C-d"  'kill-whole-line
+    
+    ; Save
+    "C-s" 'save-buffer
+    ; "C-S-s" 'save-buffer-as
+
+    ;; Zoom in / out ------
+    "C-="            'text-scale-increase
+    "C--"            'text-scale-decrease
+    "<C-wheel-up>"   'text-scale-increase
+    "<C-wheel-down>" 'text-scale-decrease
+  )
+#+END_SRC
+
+*** Space-prefixed keybindings
+#+BEGIN_SRC emacs-lisp
+  (grb/leader-keys
+    "SPC" '(execute-extended-command :which-key "M-x")
+    "." '(find-file :which-key "Find file")
+    "f f" '(find-file :which-key "Find file"))
+
+  (grb/leader-keys
+    "b"   '(:ignore t :which-key "Buffers")
+    "b b" '(counsel-switch-buffer :which-key "switch buffers")
+    "b i" '(clone-indirect-buffer  :which-key "indirect buffer")
+    ;"b i" '(ibuffer :wk "Ibuffer")
+    "b k" '(kill-this-buffer :which-key "delete buffer")
+    "b p" '(previous-buffer :wk "Previous buffer")
+    ;"b m" '(grb/kill-other-buffers :which-key "kill other buffers")
+    "b n" '(next-buffer :wk "Next buffer")
+  )
+
+  (grb/leader-keys
+    "d"   '(:ignore t :wk "Dired")
+    "d d" '(dired :wk "Open Dired")
+    "d j" '(dired-jump :wk "Dired jump to current")
+  )
+
+  (grb/leader-keys
+    "f"   '(:ignore t :wk "Files")
+    "f c" '((lambda () (interactive) (find-file "~/.emacs.d/README.org")) :wk "Open emacs config")
+    "f d" '(find-grep-dired :wk "Search for strings in files in DIR")
+    "f r" '((lambda () (interactive) (org-babel-load-file (expand-file-name "README.org" user-emacs-directory))) :wk "Reconfigure")
+  )
+
+  (grb/leader-keys
+    "e"   '(:ignore t :which-key "Evaluate")
+    "e r" '(eval-region :which-key "Eval Region")
+    "e b" '(eval-buffer :which-key "Eval Buffer")
+
+    "h"   '(:ignore t :which-key "help/emacs")
+
+    "h v" '(counsel-describe-variable :which-key "describe variable")
+    "h b" '(counsel-descbinds :which-key "describe bindings")
+    "h M" '(describe-mode :which-key "describe mode")
+    "h f" '(counsel-describe-function :which-key "describe func")
+    "h F" '(counsel-describe-face :which-key "describe face")
+    "h k" '(describe-key :which-key "describe key")
+    ;"hed" '((lambda () (interactive) (jump-to-register 67)) :which-key "edit dotfile"
+
+    "h m"   '(:ignore t :which-key "switch mode")
+    "h m e" '(emacs-lisp-mode :which-key "elisp mode")
+    "h m o" '(org-mode :which-key "org mode")
+    "h m t" '(text-mode :which-key "text mode")
+
+    "h p"   '(:ignore t :which-key "packages")
+    "h p r" 'package-refresh-contents
+    "h p i" 'package-install
+    "h p d" 'package-delete
+
+
+    "w"   '(:ignore t :which-key "Windows")
+    ; "wm" '(jib/toggle-maximize-buffer :which-key "maximize buffer")
+    "w N" '(make-frame :which-key "make frame")
+    "w d" '(evil-window-delete :which-key "delete window")
+    "w c" '(evil-window-delete :which-key "delete window")
+    ; "w k" '(evil-window-delete :which-key "delete window")
+    ; "w-" '(jib/split-window-vertically-and-switch :which-key "split below")
+    ; "w/" '(jib/split-window-horizontally-and-switch :which-key "split right")
+    ; "wr" '(jb-hydra-window/body :which-key "hydra window")
+    "w l" '(evil-window-right :which-key "evil-window-right")
+    "w j" '(evil-window-left :which-key "evil-window-left")
+    "w k" '(evil-window-down :which-key "evil-window-down")
+    "w i" '(evil-window-up :which-key "evil-window-up")
+    "w w" '(other-window :which-key "other-window")
+    "w z" '(text-scale-adjust :which-key "text zoom")
+
+    "s"   '(:ignore t :which-key "Split windows")
+    "s h" '(split-window-horizontally :which-key "split-windows-horizontally")
+    "s v" '(split-window-vertically :which-key "split-windows-vertically")
+  )
+#+END_SRC
+
+** Escape minibuffer
+#+begin_src emacs-lisp
+  (global-set-key (kbd "<escape>") 'keyboard-escape-quit) ; Exit the minibuffer with a single ESC key
+#+end_src
+
+* Appearance
+** Cursor
+#+begin_src emacs-lisp
+  ;; Center cursor
+  (use-package centered-cursor-mode
+    :demand
+    :config ;; enable centered-cursor-mode in all buffers.
+    (global-centered-cursor-mode))
+#+end_src
+
+** Line numbers
+#+BEGIN_SRC emacs-lisp
+  (global-display-line-numbers-mode 1)  
+#+END_SRC
+
+** Tabs
+#+BEGIN_SRC emacs-lisp
+  (setq-default tab-width 4)
+#+END_SRC
+
+** Modeline
+#+BEGIN_SRC emacs-lisp
+  ;; Disables showing system load in modeline, useless anyway
+  (setq display-time-default-load-average nil)
+
+  (line-number-mode)
+  (column-number-mode)
+  (display-time-mode -1)
+  (size-indication-mode 0)
+
+  (use-package hide-mode-line
+    :commands (hide-mode-line-mode))
+
+  (use-package doom-modeline
+    :config
+    (doom-modeline-mode)
+    (setq doom-modeline-buffer-file-name-style 'relative-from-project ;; Just show file name (no path)
+      doom-modeline-enable-word-count nil
+      doom-modeline-buffer-encoding nil
+      doom-modeline-icon t ;; Enable/disable all icons
+      doom-modeline-modal-icon nil ;; Icon for Evil mode
+      doom-modeline-major-mode-icon t
+      doom-modeline-major-mode-color-icon nil
+      doom-modeline-buffer-state-icon nil
+      doom-modeline-bar-width 3))
+
+;; Configure modeline text height based on the computer I'm on.
+;; These variables are used in the Themes section to ensure the modeline
+;; stays the right size no matter what theme I use.
+;(if (eq jib/computer 'laptop)
+  (setq jib-doom-modeline-text-height 135) ;; If laptop
+;  (setq jib-doom-modeline-text-height 140))  ;; If desktop
+
+;(if (eq jib/computer 'laptop)
+  (setq doom-modeline-height 25) ;; If laptop
+;  (setq doom-modeline-height 28))  ;; If desktop
+#+END_SRC
+
+** Remove menu bar and tool bar
+#+BEGIN_SRC emacs-lisp
+  (menu-bar-mode -1) ; Turn menubar off
+  (tool-bar-mode -1) ; Turn tool-bar off
+  (scroll-bar-mode -1) ; Turn scrollbar off
+#+END_SRC
+
+** Fonts
+#+BEGIN_SRC emacs-lisp
+  (set-face-attribute 'default nil
+                       :font "SourceCodePro"
+                       :height 140
+                       :weight 'semi-bold)
+#+END_SRC
+
+** Theme
+#+BEGIN_SRC emacs-lisp
+  (use-package doom-themes
+    :config
+    (setq doom-themes-enable-bold t    ; if nil, bold is universally disabled
+          doom-themes-enable-italic t) ; if nil, italics is universally disabled
+    (load-theme 'doom-material-dark t)
+
+    ;; Enable flashing mode-line on errors
+    ;;(doom-themes-visual-bell-config)
+    ;; Enable custom neotree theme (all-the-icons must be installed!)
+    ;; (doom-themes-neotree-config)
+    ;; or for treemacs users
+    ;; (setq doom-themes-treemacs-theme "doom-atom") ; use "doom-colors" for less minimal icon theme
+    ;; (doom-themes-treemacs-config)
+    ;; Corrects (and improves) org-mode's native fontification.
+    (doom-themes-org-config)
+  )
+#+END_SRC
+
+** Colors
+#+begin_src emacs-lisp
+  ;; Show hex-coded colors
+  (use-package rainbow-mode
+    :config
+    (rainbow-mode 1))
+
+  ;; Colorize parenthesis
+  ;(require 'rainbow-delimiters)
+  ;(add-hook 'org-mode-hook 'rainbow-delimiters-mode)
+  ;(add-hook 'prog-mode-hook 'rainbow-delimiters-mode)
+  ; TODO: the following did not work. Fix or remove 
+  (use-package rainbow-delimiters
+    :hook ((org-mode . rainbow-delimiters-mode)
+           (prog-mode . rainbow-delimiters-mode)))
+#+end_src
+
+* Sounds
+** Turn beeps off
+#+BEGIN_SRC emacs-lisp
+  (setq visible-bell t)
+#+END_SRC
+
+* Navigation
+** Move cursor to next/prev position
+Nothing seems to work well yet. See [[https://stackoverflow.com/questions/3393834/how-to-move-forward-and-backward-in-emacs-mark-ring/3399064#3399064][This SOF page]] for more information.
+#+begin_src emacs-lisp 
+    (defun marker-is-point-p (marker)
+      "test if marker is current point"
+      (and (eq (marker-buffer marker) (current-buffer))
+           (= (marker-position marker) (point))))
+
+    (defun push-mark-maybe () 
+      "push mark onto `global-mark-ring' if mark head or tail is not current location"
+      (if (not global-mark-ring) (error "global-mark-ring empty")
+        (unless (or (marker-is-point-p (car global-mark-ring))
+                    (marker-is-point-p (car (reverse global-mark-ring))))
+          (push-mark))))
+
+
+    (defun backward-global-mark () 
+      "use `pop-global-mark', pushing current point if not on ring."
+      (interactive)
+      (push-mark-maybe)
+      (when (marker-is-point-p (car global-mark-ring))
+        (call-interactively 'pop-global-mark))
+      (call-interactively 'pop-global-mark))
+
+    (defun forward-global-mark ()
+      "hack `pop-global-mark' to go in reverse, pushing current point if not on ring."
+      (interactive)
+      (push-mark-maybe)
+      (setq global-mark-ring (nreverse global-mark-ring))
+      (when (marker-is-point-p (car global-mark-ring))
+        (call-interactively 'pop-global-mark))
+      (call-interactively 'pop-global-mark)
+      (setq global-mark-ring (nreverse global-mark-ring)))
+
+    (global-set-key [C-M-left] (quote backward-global-mark))
+    (global-set-key [C-M-right] (quote forward-global-mark))
+#+end_src
+
+* Editing
+** Undo/Redo (undofu)
+undo-fu doesn't work well for me. I leave the default emacs undo system for now.
+#+BEGIN_SRC emacs-lisp
+  ;(use-package undo-fu)
+#+END_SRC
+
+** Clipboard
+By default, the clipboard is not shared between Windows and Linux when Emacs 29.4 runs on my WSL.
+I followed [[https://www.lukas-barth.net/blog/emacs-wsl-copy-clipboard/][this blog post]] in order to fix it.
+#+BEGIN_SRC emacs-lisp
+  (setq select-active-regions nil)
+  (setq select-enable-clipboard 't)
+  (setq select-enable-primary nil)
+  (setq interprogram-cut-function #'gui-select-text)
+
+  ; Enable Ctrl+X, Ctrl+C, Ctrl+V
+  (cua-mode)
+#+END_SRC
+
+** Highlight matching parenthesis
+#+BEGIN_SRC emacs-lisp
+  (use-package paren
+    :config
+    (setq show-paren-delay 0.1
+      show-paren-highlight-openparen t
+      show-paren-when-point-inside-paren t
+      show-paren-when-point-in-periphery t)
+    (show-paren-mode 1))
+#+END_SRC
+
+* TODO Org Mode
+** Org mode enhancements
+*** Follow links with return
+#+begin_src emacs-lisp
+  (setq org-return-follows-link t)
+#+end_src
+
+*** Shift selection
+Allow shift selection with arrows. This will not interfere with some built-in shift+arrow functionality in Org.
+#+begin_src emacs-lisp
+  (setq org-support-shift-select t)
+#+end_src
+
+** Org mode packages
+*** org-indent-mode
+#+BEGIN_SRC emacs-lisp
+  ;(add-hook 'org-mode-hook 'org-indent-mode)
+  (setq org-startup-indented t)
+#+END_SRC
+
+*** toc-org
+#+BEGIN_SRC emacs-lisp
+  (use-package toc-org
+    :commands toc-org-enable
+    :init (add-hook 'org-mode-hook 'toc-org-enable))
+#+END_SRC
+
+*** org-bullets
+#+BEGIN_SRC emacs-lisp
+  ; TODO: REMOVE ONCE org-modern works for bullets!
+  ; (use-package org-bullets)
+  ; (add-hook 'org-mode-hook (lambda () (org-bullets-mode 1)))
+#+END_SRC
+
+*** org-modern
+#+BEGIN_SRC emacs-lisp
+  (use-package org-modern
+    :hook (org-mode . org-modern-mode)
+    :config
+    (setq
+      org-modern-star '("⌾" "✸" "◈" "◇")
+      org-modern-list '((42 . "◦") (43 . "•") (45 . "–"))
+      org-modern-tag nil
+      org-modern-priority nil
+      org-modern-todo nil
+      org-modern-table nil
+    )
+  )
+#+END_SRC
+
+*** org-tempo
+#+BEGIN_SRC emacs-lisp
+  (use-package org-tempo)
+#+END_SRC
+
+** Org Agenda
+*** Basic setup
+#+begin_src emacs-lisp
+  (setq org-directory "~/org/")
+  (setq org-agenda-files (list "~/org/*.org"))
+
+  (setq org-todo-keywords
+      '(; -- States for happy flow statuses
+        (sequence
+             "TODO(t)"   ; doing later
+             "NEXT(n)"   ; doing now or soon
+             "PROG(p/!)" ; in progress
+             "|"
+             "DONE(d)"   ; done
+        )
+        ; -- States for blocked statuses
+        (sequence
+            "|"
+            "WAIT(w@/!)" ; waiting for some external change (an event). probably it should come with a reminder
+            "HOLD(h@/!)" ; waiting for some internal change (of mind). probably it should come with a reminder
+            "STOP(s@/!)" ; cancelled
+        )
+        ; -- States for Meetings and Interruptions
+        (sequence
+            "MEET(m@/!)" ; meeting
+            "INTR(i@/!)" ; interruption
+        )
+       )
+  )
+
+  (setq org-todo-keyword-faces
+      '(("TODO" :foreground "light sky blue"    :weight bold)
+        ("NEXT" :foreground "red" :weight bold)
+        ("PROG" :foreground "yellow"   :weight bold)
+        ("DONE" :foreground "green"  :weight bold)
+        ; -- Blocked status
+        ("WAIT" :foreground "orange" :weight bold)
+        ("HOLD" :foreground "orange" :weight bold)
+        ("STOP" :foreground "orange red"    :weight bold)
+        ; -- Meetings and interrputions
+        ("MEET" :foreground "violet" :weight bold)
+        ("INTR" :foreground "deep pink"  :weight bold)
+       ))
+
+  (setq org-use-fast-todo-selection t) ;; change from any task todo state to any other state with C-c C-t KEY
+  (setq org-treat-S-cursor-todo-selection-as-state-change nil) ;; skip normal processing when changing state with Shift+Left / Shift+Right
+
+  (setq calendar-week-start-day 0) ;; Weeks start on Sunday
+#+end_src
+
+*** Custom agenda view
+#+begin_src emacs-lisp
+(setq org-agenda-custom-commands
+      `(("A" "Daily agenda and top priority tasks"
+         ((tags-todo "*"
+                     ((org-agenda-skip-function '(org-agenda-skip-if nil '(timestamp)))
+                      (org-agenda-skip-function
+                       `(org-agenda-skip-entry-if
+                         'notregexp ,(format "\\[#%s\\]" (char-to-string org-priority-highest))))
+                      (org-agenda-block-separator nil)
+                      (org-agenda-overriding-header "Important tasks without a date\n")))
+          (agenda "" ((org-agenda-span 1)
+                      (org-deadline-warning-days 0)
+                      (org-agenda-block-separator nil)
+                      (org-scheduled-past-days 0)
+                      ;; We don't need the `org-agenda-date-today'
+                      ;; highlight because that only has a practical
+                      ;; utility in multi-day views.
+                      (org-agenda-day-face-function (lambda (date) 'org-agenda-date))
+                      (org-agenda-format-date "%A %-e %B %Y")
+                      (org-agenda-overriding-header "\nToday's agenda\n")))
+                      (agenda "" ((org-agenda-start-on-weekday nil)
+                      (org-agenda-start-day "+1d")
+                      (org-agenda-span 3)
+                      (org-deadline-warning-days 0)
+                      (org-agenda-block-separator nil)
+                      (org-agenda-skip-function '(org-agenda-skip-entry-if 'todo 'done))
+                      (org-agenda-overriding-header "\nNext three days\n")))
+          (agenda "" ((org-agenda-time-grid nil)
+                      (org-agenda-start-on-weekday nil)
+                      ;; We don't want to replicate the previous section's
+                      ;; three days, so we start counting from the day after.
+                      (org-agenda-start-day "+4d")
+                      (org-agenda-span 14)
+                      (org-agenda-show-all-dates nil)
+                      (org-deadline-warning-days 0)
+                      (org-agenda-block-separator nil)
+                      (org-agenda-entry-types '(:deadline))
+                      (org-agenda-skip-function '(org-agenda-skip-entry-if 'todo 'done))
+                      (org-agenda-overriding-header "\nUpcoming deadlines (+14d)\n")))))))
+#+end_src
+
+*** Key bindings
+#+begin_src emacs-lisp
+  (grb/leader-keys
+    "o"   '(:ignore t :which-key "Open")
+    "o a" '(org-agenda :which-key "Open Org Agenda"))
+#+end_src
+
+* Project management
+** Projectile
+#+begin_src emacs-lisp
+  (use-package projectile)
+  (setq projectile-project-search-path '(("~/git" . 2)))
+  (projectile-discover-projects-in-search-path)
+  
+  (grb/leader-keys
+    "p"   '(:ignore t :wk "Project")
+    "p p" '(projectile-switch-project :wk "Switch project"))
+#+end_src
+
+** Treemacs
+#+begin_src emacs-lisp
+  (use-package treemacs)
+
+  (grb/leader-keys
+    "o"   '(:ignore t :wk "Open")
+    "o p" '(treemacs :wk "Open project")
+  )
+
+  ; (use-package treemacs-projectile)
+#+end_src
+
+* Shell
+** vterm
+Not quite there yet, should open at the bottom rather than reuse a window
+#+BEGIN_SRC emacs-lisp
+  (use-package vterm)
+
+  (grb/leader-keys
+      "o"   '(:ignore t :wk "Open")
+      "o t" '(vterm :wk "Open terminal")
+  )
+#+END_SRC
+
+* Development
+** Magit
+Install magit, magit-diff
+
+** LSP mode
+Install LSP mode
+
+** Backend
+*** Python
+Install Python
+
+*** Go
+Install Go
+
+*** C#
+Install C#
+
+*** C/C++
+Install C/C++
+
+** Frontend
+*** Web mode
+#+begin_src emacs-lisp
+  (use-package web-mode
+    :mode ("\\.html\\'")
+    :init
+    (add-to-list 'auto-mode-alist '("\\.html\\'" . web-mode)) ; Open .html files in web-mode
+    :config
+    (setq web-mode-markup-indent-offset 2
+          web-mode-enable-current-element-highlight t
+          web-mode-enable-current-column-highlight t)
+  )
+#+end_src
+
+* Misc
+** Spellcheck (flyspell)
+This doesn't work yet. Maybe we need flyspell-correct instead?
+#+BEGIN_SRC emacs-lisp
+  ;; "Enable Flyspell mode, which highlights all misspelled words. "
+  (use-package flyspell
+    :config
+    (add-to-list 'ispell-skip-region-alist '("~" "~"))
+    (add-to-list 'ispell-skip-region-alist '("=" "="))
+    (add-to-list 'ispell-skip-region-alist '("^#\\+BEGIN_SRC" . "^#\\+END_SRC"))
+    (add-to-list 'ispell-skip-region-alist '("^#\\+BEGIN_EXPORT" . "^#\\+END_EXPORT"))
+    (add-to-list 'ispell-skip-region-alist '("^#\\+BEGIN_EXPORT" . "^#\\+END_EXPORT"))
+    (add-to-list 'ispell-skip-region-alist '(":\\(PROPERTIES\\|LOGBOOK\\):" . ":END:"))
+
+    (dolist (mode '(
+                    ;;org-mode-hook
+                    mu4e-compose-mode-hook))
+      (add-hook mode (lambda () (flyspell-mode 1))))
+
+    (setq flyspell-issue-welcome-flag nil
+          flyspell-issue-message-flag nil)
+
+    :general ;; Switches correct word from middle click to right click
+    (general-define-key :keymaps 'flyspell-mouse-map
+                        "<mouse-3>" #'ispell-word
+                        "<mouse-2>" nil)
+  )
+
+  ;; (use-package flyspell-correct
+  ;;   :after flyspell
+  ;;   :bind (:map flyspell-mode-map ("C-;" . flyspell-correct-wrapper)))
+
+  ;; (use-package flyspell-correct-ivy
+  ;;   :after flyspell-correct)
+#+END_SRC
