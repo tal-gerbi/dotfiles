@@ -1,0 +1,7 @@
+[user]
+	email = tal@hyenatech.co.il
+	name = Tal Gerbi
+[pull]
+	rebase = false
+[core]
+	excludesFile = ~/.gitignore
